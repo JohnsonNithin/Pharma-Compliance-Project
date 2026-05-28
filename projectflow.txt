@@ -1,0 +1,670 @@
+================================================================================
+  GENERATIVE AI PROJECT FLOW — MENTAL BLUEPRINT + COMMANDS REFERENCE
+  Project: Pharma Compliance QA Bot with RAGAS Evaluation Dashboard
+  Reusable template for any RAG-based / Agentic AI project
+================================================================================
+
+HOW TO READ THIS FILE
+  [REUSABLE]        → applies to any Gen AI / Agentic AI project
+  [PHARMA-SPECIFIC] → tailored to this project, shows the pattern to adapt
+  [CMD: mac/linux]  → terminal command for Mac or Linux
+  [CMD: windows]    → terminal command for Windows PowerShell
+  NOTE              → a decision or rule to remember, not a command
+
+  Commands change. The mental model does not.
+  When a tool gets replaced, update the [CMD] lines. Keep everything else.
+
+
+================================================================================
+  PHASE 0 — PROBLEM FRAMING  [REUSABLE]
+================================================================================
+
+  Before writing a single line of code, answer these 4 questions.
+  No commands here — this is pure thinking.
+
+  QUESTION 1  What is the real pain point?
+              → Who is suffering, and what breaks without AI?
+
+  QUESTION 2  What does the AI need to know that it cannot know from training?
+              → Tells you whether you need RAG (private/current docs),
+                fine-tuning (new behaviour), or just prompting (general knowledge)
+
+  QUESTION 3  What does a wrong answer cost?
+              → Low stakes  = tolerate some hallucination
+                High stakes = MUST evaluate and prove accuracy with metrics
+
+  QUESTION 4  What is the measurable finish line?
+              → Not "the AI answers questions"
+                But "faithfulness >= 0.9 on 20 golden questions"
+
+  [PHARMA-SPECIFIC] Answers for this project:
+    Pain    → Compliance officers cannot trust AI answers from SOPs/drug labels
+    RAG     → 10,000 pages of private SOPs, FDA labels, ICH guidelines
+    Stakes  → High. A hallucinated dosing answer can harm patients
+    Finish  → RAGAS faithfulness >= 0.9, dashboard with per-question scores
+
+
+================================================================================
+  PHASE 1 — ENVIRONMENT SETUP  [REUSABLE]
+================================================================================
+
+  MENTAL MODEL
+  ─────────────
+  uv replaces two old tools in one: pip (installs packages) + venv (isolates them).
+  10-100x faster than pip. One tool, one mental model.
+
+  pyproject.toml  = your project's permanent config + declared dependencies
+  uv.lock         = exact pinned versions so environment is reproducible
+  .venv/          = your isolated Python environment (uv creates this)
+  .env            = API keys — never committed to Git, never shared
+
+  ──────────────────────────────────────────────────────────────────────────────
+  STEP 1.1  Verify uv is installed
+  ──────────────────────────────────────────────────────────────────────────────
+
+  [CMD: mac/linux]  uv --version
+  [CMD: windows]    uv --version
+
+  Expected output:  uv 0.5.x  (any version number is fine)
+
+  If command not found → install uv first:
+
+  [CMD: mac/linux]  curl -LsSf https://astral.sh/uv/install.sh | sh
+  [CMD: windows]    powershell -c "irm https://astral.sh/uv/install.ps1 | iex"
+
+  After install: close terminal, reopen it, run uv --version again.
+
+  ──────────────────────────────────────────────────────────────────────────────
+  STEP 1.2  Navigate into your project folder
+  ──────────────────────────────────────────────────────────────────────────────
+
+  NOTE: Always confirm you are in the right folder before running uv init.
+        Running it in the wrong place creates files you have to clean up.
+
+  [CMD: mac/linux]  cd pharma_compliance_project
+  [CMD: windows]    cd pharma_compliance_project
+
+  Confirm you are in the right place:
+  [CMD: mac/linux]  pwd
+  [CMD: windows]    cd
+
+  Expected output: path ending in /pharma_compliance_project
+
+  ──────────────────────────────────────────────────────────────────────────────
+  STEP 1.3  Initialise the uv project
+  ──────────────────────────────────────────────────────────────────────────────
+
+  [CMD: mac/linux]  uv init
+  [CMD: windows]    uv init
+
+  What uv creates:
+    pyproject.toml    ← project config (keep this, edit it over time)
+    .python-version   ← pins Python version for this project
+    hello.py          ← placeholder (delete it)
+
+  Delete the placeholder:
+  [CMD: mac/linux]  rm hello.py
+  [CMD: windows]    del hello.py
+
+  ──────────────────────────────────────────────────────────────────────────────
+  STEP 1.4  Create the folder structure
+  ──────────────────────────────────────────────────────────────────────────────
+
+  [CMD: mac/linux]
+    mkdir data src
+
+  [CMD: windows]
+    mkdir data
+    mkdir src
+
+  ──────────────────────────────────────────────────────────────────────────────
+  STEP 1.5  Create the empty source files
+  ──────────────────────────────────────────────────────────────────────────────
+
+  NOTE: touch creates an empty file. On Windows use "type nul >" instead.
+        These files are placeholders — you will write code into them later.
+
+  [CMD: mac/linux]
+    touch src/ingest.py
+    touch src/retriever.py
+    touch src/qa_bot.py
+    touch src/evaluate.py
+    touch src/dashboard.py
+
+  [CMD: windows]
+    type nul > src\ingest.py
+    type nul > src\retriever.py
+    type nul > src\qa_bot.py
+    type nul > src\evaluate.py
+    type nul > src\dashboard.py
+
+  ──────────────────────────────────────────────────────────────────────────────
+  STEP 1.6  Create the secrets and ignore files
+  ──────────────────────────────────────────────────────────────────────────────
+
+  [CMD: mac/linux]
+    touch .env
+    touch .gitignore
+
+  [CMD: windows]
+    type nul > .env
+    type nul > .gitignore
+
+  Open .env and add your API key (do this in VS Code, not terminal):
+    OPENAI_API_KEY=sk-your-key-here
+
+  Open .gitignore and paste (do this in VS Code):
+    .venv/
+    .env
+    __pycache__/
+    *.pyc
+    pharma_vector_db/
+    data/*.pdf
+
+  ──────────────────────────────────────────────────────────────────────────────
+  STEP 1.7  Install all project dependencies
+  ──────────────────────────────────────────────────────────────────────────────
+
+  NOTE: uv add installs packages AND records them in pyproject.toml
+        automatically. You do not manually edit pyproject.toml for dependencies.
+        Anyone who clones your repo runs "uv sync" and gets the exact same setup.
+
+  [CMD: mac/linux + windows — same command]
+    uv add langchain langchain-openai chromadb pymupdf openai ragas python-dotenv requests
+
+  What each package does:
+    langchain         → pipeline orchestration (chunking, prompt templates)
+    langchain-openai  → OpenAI connector for langchain
+    chromadb          → local vector database
+    pymupdf           → PDF text extraction (imported as fitz)
+    openai            → direct OpenAI API calls
+    ragas             → evaluation metrics (faithfulness, relevancy, etc.)
+    python-dotenv     → loads your .env file into environment variables
+    requests          → HTTP calls (for fetching openFDA API data)
+
+  [REUSABLE] Dependency list by project type:
+
+    RAG project (this one):
+      langchain langchain-openai chromadb pymupdf openai ragas python-dotenv requests
+
+    Agentic AI project:
+      langchain langchain-openai langgraph openai python-dotenv requests tavily-python
+
+    Fine-tuning project:
+      transformers datasets peft accelerate bitsandbytes torch python-dotenv
+
+  ──────────────────────────────────────────────────────────────────────────────
+  STEP 1.8  Point VS Code to the uv virtual environment
+  ──────────────────────────────────────────────────────────────────────────────
+
+  In VS Code:
+    Ctrl+Shift+P  →  type: Python: Select Interpreter
+    Choose the one showing .venv in the path:
+      Mac/Linux:  ./.venv/bin/python
+      Windows:    .\.venv\Scripts\python.exe
+
+  ──────────────────────────────────────────────────────────────────────────────
+  STEP 1.9  Verify everything works
+  ──────────────────────────────────────────────────────────────────────────────
+
+  [CMD: mac/linux + windows]
+    uv run python -c "import langchain; import chromadb; import ragas; print('All good')"
+
+  Expected output:  All good
+
+  If you see "All good" → environment is clean, move to Phase 2.
+  If you see an import error → run: uv add <missing-package-name>
+
+  ──────────────────────────────────────────────────────────────────────────────
+  FINAL FOLDER STRUCTURE AFTER PHASE 1
+  ──────────────────────────────────────────────────────────────────────────────
+
+  pharma_compliance_project/
+  ├── .venv/              ← created by uv (never touch manually)
+  ├── .env                ← OPENAI_API_KEY=...
+  ├── .gitignore
+  ├── pyproject.toml      ← project config + dependencies
+  ├── uv.lock             ← pinned versions (commit this to git)
+  ├── .python-version     ← Python version pin
+  ├── data/               ← empty, ready for documents
+  └── src/
+      ├── ingest.py
+      ├── retriever.py
+      ├── qa_bot.py
+      ├── evaluate.py
+      └── dashboard.py
+
+
+================================================================================
+  PHASE 2 — DATA SOURCING  [REUSABLE PATTERN]
+================================================================================
+
+  MENTAL MODEL
+  ─────────────
+  Three questions to ask about any dataset before using it:
+    1. Is it public domain / open license?   (no legal risk)
+    2. Is it realistic / production-like?    (credible portfolio project)
+    3. Is it programmatically accessible?    (API > manual download)
+
+  No uv commands in this phase. Data is fetched by running Python scripts.
+
+  [PHARMA-SPECIFIC] Sources used in this project:
+
+  SOURCE 1  openFDA API  →  open.fda.gov/apis/drug/
+    Type:      REST API, JSON response, no auth required
+    Endpoint:  https://api.fda.gov/drug/label.json?search=openfda.brand_name:<drug>
+    Drugs:     metformin, warfarin, lisinopril, aspirin, atorvastatin
+    Sections:  dosage_and_administration, warnings, contraindications,
+               adverse_reactions, drug_interactions, indications_and_usage
+
+  SOURCE 2  ICH Guidelines (PDFs)  →  fda.gov/science-research/...
+    Q7  Good Manufacturing Practice
+      URL: fda.gov/files/drugs/published/Q7-Good-Manufacturing-Practice-...pdf
+    E6  Good Clinical Practice
+      URL: fda.gov/science-research/clinical-trials-and-human-subject-protection/...
+    Q10 Pharmaceutical Quality System
+      URL: database.ich.org/sites/default/files/Q10 Guideline.pdf
+
+  SOURCE 3  Kaggle pre-packaged dataset (fallback if API is down)
+    URL: kaggle.com/datasets/ddrbcn/openfda-drug-labeling
+    [CMD: mac/linux + windows]  pip install kaggle
+    [CMD: mac/linux + windows]  kaggle datasets download ddrbcn/openfda-drug-labeling
+
+  [REUSABLE] Open data by domain:
+    Healthcare   → openFDA, PubMed (pubmed.ncbi.nlm.nih.gov), ClinicalTrials.gov
+    Legal        → CourtListener (courtlistener.com), EUR-Lex (eur-lex.europa.eu)
+    Finance      → SEC EDGAR (sec.gov/edgar), World Bank Open Data
+    General      → Wikipedia dumps, Common Crawl, Hugging Face datasets
+
+
+================================================================================
+  PHASE 3 — SYSTEM ARCHITECTURE  [REUSABLE]
+================================================================================
+
+  MENTAL MODEL — 3 LAYERS, ALWAYS IN THIS ORDER
+  ───────────────────────────────────────────────
+  LAYER 1  RAG Pipeline      → makes the AI answer questions
+  LAYER 2  Evaluation Suite  → proves the answers are trustworthy
+  LAYER 3  Dashboard         → makes the proof visible to stakeholders
+
+  Rule: Layer 2 requires Layer 1 to exist first.
+        Layer 3 requires Layer 2 to exist first.
+        Always build in order.
+
+  No commands in this phase — this is architecture thinking only.
+
+
+================================================================================
+  PHASE 4 — LAYER 1: RAG PIPELINE  [REUSABLE]
+================================================================================
+
+  MENTAL MODEL — 4 STEPS, ALWAYS IN THIS ORDER
+  ──────────────────────────────────────────────
+  STEP 1  INGEST    docs → raw text        (file: src/ingest.py)
+  STEP 2  CHUNK     raw text → pieces      (file: src/ingest.py)
+  STEP 3  EMBED     pieces → vectors       (file: src/retriever.py)
+  STEP 4  GENERATE  question → answer      (file: src/qa_bot.py)
+
+  Each step feeds the next. You cannot skip or reorder them.
+
+  ──────────────────────────────────────────────────────────────────────────────
+  STEP 4.1  INGEST — documents → raw text
+  ──────────────────────────────────────────────────────────────────────────────
+
+  File:     src/ingest.py
+  Tool:     PyMuPDF  (imported as fitz)
+  Input:    PDF file path or API JSON response
+  Output:   One long string of text per document
+
+  Run ingestion script:
+  [CMD: mac/linux + windows]
+    uv run python src/ingest.py
+
+  [REUSABLE] Input type → tool mapping:
+    PDF files    → pymupdf (fitz.open)
+    Web pages    → requests + BeautifulSoup
+    Word docs    → python-docx
+    API JSON     → requests.get() → parse target fields into strings
+    Excel/CSV    → pandas
+
+  ──────────────────────────────────────────────────────────────────────────────
+  STEP 4.2  CHUNK — long text → overlapping pieces
+  ──────────────────────────────────────────────────────────────────────────────
+
+  File:     src/ingest.py  (same file as ingest, chunking follows extraction)
+  Tool:     LangChain RecursiveCharacterTextSplitter
+  Input:    Long string of text
+  Output:   List of chunk strings
+
+  Key numbers:
+    chunk_size    = 500   characters per chunk
+    chunk_overlap = 50    characters repeated between consecutive chunks
+                          (overlap ratio = 10-20% of chunk_size)
+
+  Splitter priority — tries to split at paragraph first, degrades gracefully:
+    separators = ["\n\n", "\n", ". ", " "]
+
+  [REUSABLE] Chunk size by domain:
+    Dense regulatory (pharma, legal)   → 400-600 chars
+    Conversational / support docs      → 200-400 chars
+    Long-form articles / books         → 600-1000 chars
+
+  ──────────────────────────────────────────────────────────────────────────────
+  STEP 4.3  EMBED + STORE — chunks → vectors → vector database
+  ──────────────────────────────────────────────────────────────────────────────
+
+  File:     src/retriever.py
+  Tools:    OpenAI text-embedding-3-small + ChromaDB
+  Input:    List of chunk strings
+  Output:   Vectors stored in local ChromaDB at ./pharma_vector_db/
+
+  Run embedding + storage:
+  [CMD: mac/linux + windows]
+    uv run python src/retriever.py
+
+  Two calls — never confuse them:
+    embed_documents(list)  → used ONCE at ingest time (batch, all chunks)
+    embed_query(string)    → used PER QUESTION at retrieval time
+
+  Always store metadata alongside vectors:
+    {"source": "fda_label_metformin", "type": "drug_label"}
+  This is your audit trail. Regulated AI must trace every answer to its source.
+
+  [REUSABLE] Vector DB by scale:
+    Development / portfolio   → ChromaDB  (local, zero config)
+    Production small-medium   → Pinecone or Weaviate  (managed cloud)
+    Production large-scale    → pgvector  (PostgreSQL extension)
+
+  ──────────────────────────────────────────────────────────────────────────────
+  STEP 4.4  RETRIEVE + GENERATE — question → grounded answer
+  ──────────────────────────────────────────────────────────────────────────────
+
+  File:     src/qa_bot.py
+  Tools:    ChromaDB (retrieve) + OpenAI GPT-4o (generate)
+  Input:    User question string
+  Output:   Dict with question, answer, and source contexts
+
+  Test the full pipeline end to end:
+  [CMD: mac/linux + windows]
+    uv run python src/qa_bot.py
+
+  The prompt template — 3 parts assembled by your code:
+    Part 1  System instruction  → "Answer ONLY from the context below.
+                                   If not found, say: I cannot find this."
+    Part 2  Retrieved context   → 3 chunks with [Chunk N] labels pasted in
+    Part 3  User question       → the actual question
+
+  Critical settings:
+    temperature = 0   → deterministic output (same in = same out, always)
+                        non-negotiable in regulated / production environments
+
+  Return object — design this from day one, RAGAS needs all 3 fields:
+    {
+      "question":  the question asked,
+      "answer":    what the LLM said,
+      "contexts":  list of chunk strings retrieved
+    }
+
+  NOTE: Every evaluation framework (RAGAS, TruLens, DeepEval) requires
+        the answer AND the source contexts. Always return both together.
+
+
+================================================================================
+  PHASE 5 — LAYER 2: RAGAS EVALUATION  [REUSABLE]
+================================================================================
+
+  MENTAL MODEL
+  ─────────────
+  RAGAS measures whether your RAG system is telling the truth.
+  You run it against a "golden dataset" — questions where you already
+  know the correct answer — and it scores your system on 4 dimensions.
+
+  File:     src/evaluate.py
+
+  Run evaluation:
+  [CMD: mac/linux + windows]
+    uv run python src/evaluate.py
+
+  ──────────────────────────────────────────────────────────────────────────────
+  THE GOLDEN DATASET
+  ──────────────────────────────────────────────────────────────────────────────
+
+  File:     golden_dataset.json  (in project root)
+
+  What:     20 questions written by a human expert with verified answers,
+            pulled directly from your source documents
+  Why:      You cannot evaluate AI quality without ground truth
+  Minimum:  20 questions (minimum for meaningful statistics)
+            Spread them across ALL documents and ALL section types
+
+  Create the file:
+  [CMD: mac/linux]  touch golden_dataset.json
+  [CMD: windows]    type nul > golden_dataset.json
+
+  Format:
+    [
+      {
+        "question":         "What is the max daily dose of metformin?",
+        "ground_truth":     "2550 mg per day",
+        "source_document":  "fda_label_metformin"
+      }
+    ]
+
+  ──────────────────────────────────────────────────────────────────────────────
+  THE 4 RAGAS METRICS
+  ──────────────────────────────────────────────────────────────────────────────
+
+  Score range: 0.0 to 1.0. Higher is better.
+
+  1. FAITHFULNESS          threshold >= 0.9
+     What:      Are the claims in the answer traceable to retrieved chunks?
+     Catches:   Hallucination — LLM invented something not in the docs
+     Most important metric for any high-stakes domain
+
+  2. ANSWER RELEVANCY      threshold >= 0.8
+     What:      Does the answer actually address the question asked?
+     Catches:   Tangential answers — true but not what was asked
+
+  3. CONTEXT PRECISION     threshold >= 0.8
+     What:      Were the retrieved chunks actually useful?
+     Catches:   Retrieval noise — fetched 3 chunks, only 1 was relevant
+
+  4. CONTEXT RECALL        threshold >= 0.8
+     What:      Did retrieval find ALL information needed to answer?
+     Catches:   Missing chunks — answer exists in docs but was not found
+
+  RAGAS needs all 4 fields per question:
+    question      → from your pipeline
+    answer        → from your pipeline
+    contexts      → from your pipeline  (the retrieved chunks list)
+    ground_truth  → from your golden dataset
+
+  NOTE: Set thresholds BEFORE you run evaluation, not after seeing scores.
+        Choosing thresholds post-hoc defeats the purpose of evaluation.
+
+  [REUSABLE] Faithfulness is always the #1 metric.
+  Faithfulness < 0.9 in a regulated domain = system not production-ready.
+
+
+================================================================================
+  PHASE 6 — LAYER 3: DASHBOARD  [REUSABLE]
+================================================================================
+
+  MENTAL MODEL
+  ─────────────
+  The dashboard makes evaluation results visible to non-technical stakeholders:
+  compliance officers, auditors, product managers, regulators.
+  It is your proof of reliability in visual form.
+
+  File:     src/dashboard.py
+
+  Run dashboard:
+  [CMD: mac/linux + windows]
+    uv run streamlit run src/dashboard.py
+
+  This opens a browser at http://localhost:8501 automatically.
+
+  4 components every compliance dashboard needs:
+    1. Score table    → one row per question, columns = 4 RAGAS metrics
+                        green cell = above threshold, red cell = below
+    2. Aggregate chart → bar or radar chart, average per metric across all 20 Qs
+    3. Flag panel     → list of questions where ANY score < threshold
+    4. Export         → PDF or CSV compliance report for audit trail
+
+  Add streamlit to dependencies:
+  [CMD: mac/linux + windows]
+    uv add streamlit plotly pandas
+
+  [REUSABLE] Dashboard tool options by context:
+    Portfolio / quick   → Streamlit  (pure Python, ~30 lines for working UI)
+    Production          → FastAPI backend + React frontend
+    Notebook            → Jupyter with plotly  (fastest to prototype)
+
+  NOTE: The dashboard is your proof document.
+        Every regulated AI project needs to show auditors:
+        "Here are our metrics. Here are our thresholds. Here is the evidence."
+        This is what separates a demo from a production-ready system.
+
+
+================================================================================
+  PHASE 7 — COMPLETE PROJECT FILES MAP  [REUSABLE TEMPLATE]
+================================================================================
+
+  pharma_compliance_project/
+  │
+  ├── .venv/                    ← managed by uv (never touch manually)
+  ├── .env                      ← OPENAI_API_KEY=sk-...  (never commit)
+  ├── .gitignore                ← excludes .venv .env __pycache__ vector DB PDFs
+  ├── pyproject.toml            ← dependencies declared here (uv manages)
+  ├── uv.lock                   ← exact pinned versions  (DO commit this)
+  ├── .python-version           ← Python version pin
+  │
+  ├── data/
+  │   ├── fda_labels.json       ← fetched from openFDA API by ingest.py
+  │   ├── ICH_Q7_GMP.pdf        ← downloaded from fda.gov
+  │   └── ICH_E6_GCP.pdf
+  │
+  ├── src/
+  │   ├── ingest.py             ← Phase 4 Step 1+2: fetch docs, chunk text
+  │   ├── retriever.py          ← Phase 4 Step 3: embed, store, retrieve
+  │   ├── qa_bot.py             ← Phase 4 Step 4: build prompt, call LLM
+  │   ├── evaluate.py           ← Phase 5: run RAGAS on golden dataset
+  │   └── dashboard.py          ← Phase 6: Streamlit scores dashboard
+  │
+  ├── golden_dataset.json       ← 20 hand-crafted Q&A pairs with ground truth
+  └── pharma_vector_db/         ← ChromaDB auto-creates this (gitignored)
+
+
+================================================================================
+  PHASE 8 — KEY CONCEPTS GLOSSARY  [REUSABLE REFERENCE]
+================================================================================
+
+  RAG (Retrieval-Augmented Generation)
+    Pattern where the LLM is given relevant document chunks at query time
+    instead of relying on training memory.
+    Solves: private data, current data, traceable answers.
+
+  Embedding
+    Converting text into a list of numbers (vector) encoding meaning.
+    Similar meaning → vectors close together in space.
+    SAME model must be used at ingest time AND query time — never mix models.
+
+  Vector Database
+    A database optimised for storing and searching vectors by similarity.
+    Query: "give me the 3 vectors closest to this query vector."
+    Similarity metric: cosine similarity  (score 0.0 to 1.0).
+
+  Chunking
+    Splitting long documents into small overlapping pieces.
+    Without overlap: answers at chunk boundaries get cut in half and lost.
+    Without chunking: LLM context limit exceeded, too much noise in prompt.
+
+  Golden Dataset
+    A hand-curated set of questions with verified correct answers.
+    The ground truth your evaluation metrics are measured against.
+    Minimum 20 questions. Cannot skip this step — evaluation without
+    ground truth is meaningless.
+
+  Faithfulness (RAGAS)
+    % of claims in the LLM answer supported by retrieved chunks.
+    1.0 = every claim traceable.   0.0 = complete hallucination.
+
+  Temperature (LLM parameter)
+    Controls randomness in LLM output.
+    0   = deterministic  (same input → same output)  ← use in production
+    0.7 = creative / variable  ← use for brainstorming, never for compliance
+
+  Prompt Template
+    The structured message sent to the LLM:
+      system instruction + retrieved context + user question
+    System instruction is your grounding rule: "answer only from context."
+
+  uv
+    Python package + environment manager. Replaces pip + venv.
+    uv init       → initialise project
+    uv add        → install a package (records it in pyproject.toml)
+    uv run        → run a command inside the virtual environment
+    uv sync       → recreate the environment from uv.lock (used by teammates)
+
+
+================================================================================
+  QUICK COMMAND REFERENCE — ALL PHASES ON ONE PAGE
+================================================================================
+
+  uv --version                              verify uv is installed
+  uv init                                   initialise project (run once)
+  uv add <pkg1> <pkg2>                      install packages
+  uv add streamlit plotly pandas            install dashboard packages
+  uv run python src/ingest.py               run ingestion + chunking
+  uv run python src/retriever.py            run embedding + vector storage
+  uv run python src/qa_bot.py               test full RAG pipeline
+  uv run python src/evaluate.py             run RAGAS evaluation
+  uv run streamlit run src/dashboard.py     launch dashboard in browser
+  uv sync                                   rebuild environment from lock file
+
+  [CMD: mac/linux only]
+  mkdir data src                            create folders
+  touch src/ingest.py src/retriever.py      create empty files
+  touch src/qa_bot.py src/evaluate.py
+  touch src/dashboard.py
+  touch .env .gitignore golden_dataset.json
+
+  [CMD: windows only]
+  mkdir data                                create folders (one at a time)
+  mkdir src
+  type nul > src\ingest.py                  create empty files
+  type nul > src\retriever.py
+  type nul > src\qa_bot.py
+  type nul > src\evaluate.py
+  type nul > src\dashboard.py
+  type nul > .env
+  type nul > .gitignore
+  type nul > golden_dataset.json
+
+
+================================================================================
+  REPLICATION CHECKLIST — USE FOR ANY NEW GEN AI PROJECT
+================================================================================
+
+  [ ] Phase 0  Answer the 4 framing questions before touching code
+  [ ] Phase 1  uv init → create folders → touch files → uv add → verify
+  [ ] Phase 2  Find 3+ open, public domain data sources for your domain
+  [ ] Phase 3  Confirm 3-layer architecture: Pipeline → Eval → Dashboard
+  [ ] Phase 4  Build RAG: ingest → chunk → embed → retrieve → generate
+               Always return {"question", "answer", "contexts"}
+               Always set temperature=0 in regulated contexts
+               Always store metadata with vectors (source, type)
+  [ ] Phase 5  Create golden_dataset.json BEFORE running evaluation
+               Minimum 20 questions across all documents
+               Set thresholds BEFORE seeing scores
+  [ ] Phase 6  uv add streamlit → build table + chart + flag panel + export
+               uv run streamlit run src/dashboard.py
+  [ ] Final    Write the interview answer:
+               "I built X. It answers Y from Z documents.
+                I evaluated with RAGAS — faithfulness scored W,
+                meaning W% of claims are traceable to the source document.
+                In a regulated environment, that traceability is everything."
+
+================================================================================
+  END OF BLUEPRINT
+================================================================================

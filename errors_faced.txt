@@ -1,0 +1,7 @@
+you opened this file by running in terminal bash > code .venv/lib/python3.11/site-packages/ragas/llms/base.py
+
+then in line 12 you replaced the existing line with: (why bcs it was having an dependency issue)
+import instructor
+try:
+    from langchain_community.chat_models.vertexai import ChatVertexAI
+except ImportError:
